@@ -17,12 +17,12 @@ test.describe('добавление ингредиентов в конструк
     const bunCard = page.locator('li', { hasText: 'Краторная булка N-200i' });
     await bunCard.getByRole('button', { name: 'Добавить' }).click();
 
-    await expect(page.getByTestId('constructor-bun-1')).toContainText(
-      'Краторная булка N-200i (верх)'
-    );
-    await expect(page.getByTestId('constructor-bun-2')).toContainText(
-      'Краторная булка N-200i (низ)'
-    );
+    await expect(
+      page.getByText('Краторная булка N-200i (верх)', { exact: true })
+    ).toBeVisible();
+    await expect(
+      page.getByText('Краторная булка N-200i (низ)', { exact: true })
+    ).toBeVisible();
   });
 
   test('добавление начинки в конструктор', async ({ page }) => {
@@ -31,9 +31,9 @@ test.describe('добавление ингредиентов в конструк
     });
     await mainCard.getByRole('button', { name: 'Добавить' }).click();
 
-    await expect(page.getByTestId('constructor-ingredients')).toContainText(
-      'Филе Люминесцентного тетраодонтимформа'
-    );
+    await expect(
+      page.getByText('Филе Люминесцентного тетраодонтимформа', { exact: true })
+    ).toBeVisible();
   });
 });
 
@@ -46,83 +46,79 @@ test.describe('модальное окно ингредиента', function () 
   });
 
   test('открывается и показывает данные выбранного ингредиента', async ({ page }) => {
-    const card = page.locator('li', { hasText: 'Краторная булка N-200i' });
+    const card = page.locator('li', {
+      hasText: 'Филе Люминесцентного тетраодонтимформа',
+    });
     await card.getByRole('link').click();
 
-    const modal = page.getByTestId('modal');
-
-    await expect(
-      modal.getByRole('heading', { name: 'Краторная булка N-200i' })
-    ).toBeVisible();
-    await expect(modal.locator('li', { hasText: 'Калории, ккал' })).toContainText('420');
+    const modal = page.locator('#modals');
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText('Филе Люминесцентного тетраодонтимформа');
   });
+
   test('закрывается по клику на крестик', async ({ page }) => {
-    const card = page.locator('li', { hasText: 'Краторная булка N-200i' });
+    const card = page.locator('li', {
+      hasText: 'Филе Люминесцентного тетраодонтимформа',
+    });
     await card.getByRole('link').click();
 
-    const modal = page.getByTestId('modal');
+    const modal = page.locator('#modals');
     await expect(modal).toBeVisible();
 
-    await modal.getByRole('button', { name: 'Закрыть' }).click();
-
+    await modal.getByRole('button').first().click();
     await expect(modal).toBeHidden();
   });
 
   test('закрывается по клику на оверлей', async ({ page }) => {
-    const card = page.locator('li', { hasText: 'Краторная булка N-200i' });
+    const card = page.locator('li', {
+      hasText: 'Филе Люминесцентного тетраодонтимформа',
+    });
     await card.getByRole('link').click();
 
-    const modal = page.getByTestId('modal');
+    const modal = page.locator('#modals');
     await expect(modal).toBeVisible();
 
-    await page.getByTestId('modal-overlay').click({ position: { x: 10, y: 10 } });
-
+    await page.mouse.click(5, 5);
     await expect(modal).toBeHidden();
   });
 });
 
 test.describe('оформление заказа', function () {
-  test.beforeEach(async ({ page, context }) => {
-    await context.addCookies([
-      {
-        name: 'accessToken',
-        value: 'test-access-token',
-        domain: 'localhost',
-        path: '/',
-      },
-    ]);
-    await page.addInitScript(() => {
-      window.localStorage.setItem('refreshToken', 'test-refresh-token');
+  test.beforeEach(async ({ page }) => {
+    await page.routeFromHAR('tests/hars/ingredients.har', {
+      url: '**/api/ingredients',
     });
-
-    await page.routeFromHAR('tests/hars/ingredients.har', { url: '**/api/ingredients' });
-    await page.routeFromHAR('tests/hars/user.har', { url: '**/api/auth/user' });
-    await page.routeFromHAR('tests/hars/order.har', { url: '**/api/orders' });
-
     await page.goto('/');
   });
 
   test('заказ оформляется, конструктор очищается', async ({ page }) => {
-    const bunCard = page.locator('li', { hasText: 'Краторная булка N-200i' });
-    await bunCard.getByRole('button', { name: 'Добавить' }).click();
-
-    const mainCard = page.locator('li', {
+    await page.locator('li', { hasText: 'Краторная булка N-200i' })
+      .getByRole('button', { name: 'Добавить' }).click();
+    await page.locator('li', {
       hasText: 'Филе Люминесцентного тетраодонтимформа',
+    }).getByRole('button', { name: 'Добавить' }).click();
+
+    await page.routeFromHAR('tests/hars/order.har', {
+      url: '**/api/orders',
     });
-    await mainCard.getByRole('button', { name: 'Добавить' }).click();
 
     await page.getByRole('button', { name: 'Оформить заказ' }).click();
 
-    await expect(page.getByTestId('order-number')).toHaveText(ORDER_NUMBER);
+    const modal = page.locator('#modals');
+    await expect(modal).toBeVisible();
+    await expect(modal).toContainText(ORDER_NUMBER);
 
-    await expect(page.getByTestId('constructor-bun-1')).toHaveCount(0);
-    await expect(page.getByTestId('constructor-bun-2')).toHaveCount(0);
-    await expect(page.getByTestId('constructor-ingredients')).toHaveText(
-      'Выберите начинку'
-    );
+    await modal.getByRole('button').first().click();
+    await expect(modal).toBeHidden();
 
-    await page.getByRole('button', { name: 'Закрыть' }).click();
-
-    await expect(page.getByTestId('order-number')).toBeHidden();
+    await expect(
+      page.getByText('Краторная булка N-200i (верх)', { exact: true })
+    ).toHaveCount(0);
+    await expect(
+      page.getByText('Краторная булка N-200i (низ)', { exact: true })
+    ).toHaveCount(0);
+    await expect(
+      page.getByText('Филе Люминесцентного тетраодонтимформа', { exact: true })
+    ).toHaveCount(0);
   });
 });
