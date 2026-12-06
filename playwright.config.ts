@@ -72,9 +72,10 @@ export default defineConfig({
   ],
 
   /* Run your local dev server before starting the tests */
-  webServer: {
-    command: 'npm run start',
-    url: 'http://localhost:4000',
-    reuseExistingServer: !process.env.CI,
-  }
+webServer: {
+  command: 'npm run start -- --mode test',  // или 'vite --mode test --port 4000'
+  url: 'http://localhost:4000',
+  reuseExistingServer: !process.env.CI,
+  // env можно убрать — он не нужен
+},
 });
